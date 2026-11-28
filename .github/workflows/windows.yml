@@ -1,0 +1,52 @@
+name: Windows CI and Release
+
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run smoke tests
+        run: scripts\test.bat
+        shell: cmd
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify tag matches version metadata
+        run: |
+          call scripts\version.bat
+          if /i not "%GITHUB_REF_NAME%"=="v%AORB_VERSION%" (
+            echo Tag %GITHUB_REF_NAME% does not match v%AORB_VERSION%.
+            exit /b 1
+          )
+        shell: cmd
+      - name: Build application
+        run: scripts\build.bat
+        shell: cmd
+      - name: Build installer
+        run: scripts\package.bat
+        shell: cmd
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/A_or_B-*-setup.exe
+            dist/A_or_B-*-updatesetup.exe
+          prerelease: ${{ contains(github.ref_name, '_Alpha') }}

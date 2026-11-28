@@ -1,5 +1,50 @@
 {
     "files.encoding": "utf8",
+    "logViewer.watch": [
+        {
+            "title": "A_or_B 日志",
+            "pattern": "${workspaceFolder}/logs/*.log"
+        }
+    ],
+    "logViewer.options": {
+        "followTailMode": "auto",
+        "encoding": "utf8"
+    },
+    "logViewer.showStatusBarItemOnChange": true,
+    "logFileHighlighter.enableTailMode": true,
+    "logFileHighlighter.enableProgressIndicator": true,
+    "logFileHighlighter.customPatterns": [
+        {
+            "pattern": "\\[DEBUG\\]",
+            "foreground": "#7b8494",
+            "fontWeight": "bold",
+            "highlightEntireLine": false
+        },
+        {
+            "pattern": "\\[INFO\\]",
+            "foreground": "#168a8a",
+            "fontWeight": "bold",
+            "highlightEntireLine": false
+        },
+        {
+            "pattern": "\\[WARN\\]",
+            "foreground": "#d4a000",
+            "fontWeight": "bold",
+            "highlightEntireLine": true
+        },
+        {
+            "pattern": "\\[ERROR\\]",
+            "foreground": "#e53935",
+            "fontWeight": "bold",
+            "highlightEntireLine": true
+        },
+        {
+            "pattern": "\\[FATAL\\]",
+            "foreground": "#8b0000",
+            "fontWeight": "bold",
+            "highlightEntireLine": true
+        }
+    ],
     "chat.tools.terminal.autoApprove": {
         "/^where\\.exe cl ; where\\.exe g\\+\\+ ; where\\.exe gcc ; where\\.exe mingw32-make ; where\\.exe make$/": {
             "approve": true,

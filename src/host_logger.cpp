@@ -12,6 +12,7 @@
 
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -31,11 +32,20 @@ bool          g_ready    = false;  // 目录可用且文件已打开
 const char* levelName(int level) {
     switch (level) {
         case host_log::LevelDebug: return "DEBUG";
-        case host_log::LevelInfo:  return "INFO ";
-        case host_log::LevelWarn:  return "WARN ";
+        case host_log::LevelInfo:  return "INFO";
+        case host_log::LevelWarn:  return "WARN";
         case host_log::LevelError: return "ERROR";
+        case host_log::LevelFatal: return "FATAL";
         default:                   return "?????";
     }
+}
+
+const char* tagName(const char* tag) {
+    if (tag == nullptr) return "app";
+    if (std::strcmp(tag, "host") == 0) return "host";
+    if (std::strcmp(tag, "core") == 0) return "core";
+    if (std::strcmp(tag, "save") == 0) return "save";
+    return tag;
 }
 
 std::tm localNow() {
@@ -102,7 +112,7 @@ void writeLineLocked(int level, const char* tag, const char* msg) {
     if (!ensureOpenLocked()) return;
 
     g_out << nowStamp() << " [" << levelName(level) << "] ["
-          << (tag ? tag : "app") << "] "
+            << tagName(tag) << "] "
           << (msg ? msg : "") << "\n";
     g_out.flush();                       // 每行落盘，强退不丢
     if (!g_out) g_ready = false;         // 磁盘满 / 句柄失效，静默停摆
@@ -136,8 +146,8 @@ bool init(const std::string& dir, const std::string& appTag) {
     // 文件头横幅：这是哪个版本、什么时候启动的日志
     g_out << "===== A_or_B"
           << (appTag.empty() ? "" : (" " + appTag))
-          << " | started " << nowStamp()
-          << " | log " << (g_path) << " =====\n";
+                        << " | Started " << nowStamp()
+                        << " | Log " << (g_path) << " =====\n";
     g_out.flush();
     return static_cast<bool>(g_out);
 }
@@ -199,6 +209,13 @@ void error(const char* tag, const char* fmt, ...) {
     std::va_list args;
     va_start(args, fmt);
     formatAndWrite(LevelError, tag, fmt, args);
+    va_end(args);
+}
+
+void fatal(const char* tag, const char* fmt, ...) {
+    std::va_list args;
+    va_start(args, fmt);
+    formatAndWrite(LevelFatal, tag, fmt, args);
     va_end(args);
 }
 

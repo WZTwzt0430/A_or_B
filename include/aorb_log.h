@@ -22,6 +22,7 @@
 #define AORB_LOG_INFO  1
 #define AORB_LOG_WARN  2
 #define AORB_LOG_ERROR 3
+#define AORB_LOG_FATAL 4
 
 /*
     sink 回调签名。

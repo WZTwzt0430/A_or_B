@@ -21,11 +21,23 @@ using System.Reflection;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("windows")]
+
+namespace System.Runtime.Versioning
+{
+    [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method,
+                    AllowMultiple = true, Inherited = false)]
+    internal sealed class SupportedOSPlatformAttribute : Attribute
+    {
+        public SupportedOSPlatformAttribute(string platformName) { }
+    }
+}
+
 static class Program
 {
     public const string AppName      = "A_or_B";
     public const string AppTitle     = "A_or_B / 只有两个按钮";
-    public const string AppVersion   = "2.0.0";
+    public const string AppVersion   = AorbBuildVersion.AppVersion;
     public const string AppPublisher = "WZT";
     public const string ExeName      = "A_or_B.exe";
     public const string DllName      = "aorb_core.dll";
@@ -60,6 +72,29 @@ static class Program
             return;
         }
 
+        // The update build runs without elevation unless its caller requested runas.
+        if (args.Length >= 4 &&
+            string.Equals(args[0], "/update", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(args[2], "/waitpid", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                int processId;
+                if (!int.TryParse(args[3], out processId) || processId <= 0)
+                    throw new ArgumentException("更新参数中的进程 ID 无效。");
+
+                WaitForProcess(processId);
+                InstallUpdate(args[1]);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("更新失败：" + ex.Message, AppName,
+                                MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Environment.ExitCode = 1;
+            }
+            return;
+        }
+
         // 只解压、不安装
         if (args.Length >= 2 && string.Equals(args[0], "/extract", StringComparison.OrdinalIgnoreCase))
         {
@@ -79,6 +114,65 @@ static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new SetupForm());
+    }
+
+    static void WaitForProcess(int processId)
+    {
+        try
+        {
+            using (Process process = Process.GetProcessById(processId))
+                process.WaitForExit();
+        }
+        catch (ArgumentException)
+        {
+            // The game exited before the update helper started waiting.
+        }
+    }
+
+    static void InstallUpdate(string installDir)
+    {
+        string fullDir = Path.GetFullPath(installDir);
+        if (!Directory.Exists(fullDir))
+            throw new DirectoryNotFoundException("找不到当前安装目录：" + fullDir);
+
+        int files = ExtractPayload(fullDir, null);
+        using (RegistryKey k = Registry.CurrentUser.OpenSubKey(
+                   @"Software\Microsoft\Windows\CurrentVersion\Uninstall\A_or_B", true))
+        {
+            if (k != null)
+            {
+                string registeredDir = k.GetValue("InstallLocation") as string;
+                if (string.Equals(registeredDir, fullDir, StringComparison.OrdinalIgnoreCase))
+                    k.SetValue("DisplayVersion", AppVersion);
+            }
+        }
+
+        MessageBox.Show(
+            "更新已安装完成（更新了 " + files + " 个文件）。\n\n请关闭此提示后重新启动游戏。",
+            AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        ScheduleUpdaterCleanup();
+    }
+
+    static void ScheduleUpdaterCleanup()
+    {
+        string updaterPath = Application.ExecutablePath;
+        var psi = new ProcessStartInfo("cmd.exe",
+            "/c ping -n 3 127.0.0.1 >nul & del /f /q \"" + updaterPath + "\"")
+        {
+            CreateNoWindow = true,
+            UseShellExecute = false,
+            WorkingDirectory = Environment.SystemDirectory
+        };
+        try
+        {
+            Process.Start(psi);
+        }
+        catch
+        {
+            MessageBox.Show(
+                "更新已完成，但系统未能自动清理临时更新器。\n稍后可手动删除：" + updaterPath,
+                AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     // 程序本体以 payload.zip 嵌在安装包里，这里解到目标目录。
@@ -280,8 +374,9 @@ class SetupForm : Form
                 "你不记得自己是怎么进来的。\r\n\r\n" +
                 "按 A 会去到地下停车场，按 B 会去到顶楼；\r\n" +
                 "在那之外，还有一层不该存在的楼层。\r\n" +
-                "共 7 个场景、4 个结局。\r\n\r\n" +
-                "操作：A / B / C 选择选项，ESC 打开退出菜单。\r\n" +
+                "共 18 个场景：12 个可玩关、6 个结局。\r\n\r\n" +
+                "提示：两条路在中途会互相连通，单次通关看不完全貌。\r\n\r\n" +
+                "操作：A / B / C / D 选择选项，ESC 打开退出菜单。\r\n" +
                 "游戏进行中会自动备份进度，正常退出前可以手动保存。",
             AutoSize = false,
             Size     = new Size(492, 210),

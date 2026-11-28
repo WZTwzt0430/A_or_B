@@ -19,8 +19,12 @@
 #include "aorb_log.h"
 #include "host_logger.h"
 #include "console_color.h"
+#include "version.generated.h"   // 由 scripts\build.bat 生成到 build\，编译时经 /I"build" 找到
 
 using namespace console_color;
+namespace ver = aorb_version;
+
+std::string SeparatorLine = std::string(65, '-');
 
 namespace {
 
@@ -32,9 +36,9 @@ void showScene() {
     std::cout << aorb_scene_label() << "   " << aorb_scene_title() << std::endl;
     resetColor();
 
-    std::cout << std::string(65, '-') << std::endl;
+    std::cout << SeparatorLine << std::endl;
     std::cout << aorb_scene_content() << std::endl;
-    std::cout << std::string(65, '-') << std::endl;
+    std::cout << SeparatorLine << std::endl;
 }
 
 // 显示选项。返回选项数量。
@@ -96,24 +100,40 @@ bool askQuit() {
     std::cout << "\n确定要退出游戏吗？\n"
               << "  1. 保存并退出\n"
               << "  2. 直接退出（不保存）\n"
-              << "  3. 继续游戏\n";
+              << "  3. 继续游戏\n"
+              << "请选择 (1/2/3)>\n";
     while (true) {
-        std::cout << "请选择 (1/2/3)> ";
         std::cout.flush();
-        int c = _getch();
+        const int c = _getch();
+        host_log::info("host", "退出确认界面按键='%c' 键码=%d",
+                   c >= 32 && c <= 126 ? c : '?', c,
+                   c);
+        if (c == kEsc) {
+            host_log::info("host", "按下 ESC 取消退出，返回游戏");
+            clearScreen();
+            return false;
+        }
         if (c == '1') {
             std::cout << "1\n";
-            aorb_save_write(1);                    // clean = 1
+            const int saveResult = aorb_save_write(1); // clean = 1
+            host_log::info("host", "选择保存并退出：存档结果=%d", saveResult);
             std::cout << "已保存，下次可从这一关继续\n";
             return true;
         }
         if (c == '2') {
             std::cout << "2\n";
-            aorb_save_clear();
+            const int clearResult = aorb_save_clear();
+            host_log::info("host", "选择不保存直接退出：清除存档结果=%d", clearResult);
             std::cout << "未保存\n";
             return true;
         }
-        if (c == '3') { std::cout << "3\n"; clearScreen(); return false; }
+        if (c == '3') {
+            std::cout << "3\n";
+            host_log::info("host", "选择继续游戏");
+            clearScreen();
+            return false;
+        }
+        host_log::warn("host", "退出确认按键无效，等待重新选择");
     }
 }
 
@@ -136,38 +156,38 @@ int main(int argc, char** argv) {
     // 日志先于一切初始化：即使后面 DLL 初始化失败，也要留下记录。
     // 横幅里写明版本与 core API，方便事后辨认这份日志属于哪个构建。
     const int api = aorb_api_version();
-    host_log::init("logs", std::string("v1.1.0_Alpha | core api ") + std::to_string(api));
+    host_log::init("logs", std::string(ver::kAppVersion) + " | Core API " + std::to_string(api));
     host_log::set_level(host_log::LevelInfo);
 
     if (GetConsoleWindow() != nullptr && !SetConsoleOutputCP(CP_UTF8)) {
-        host_log::error("host", "SetConsoleOutputCP(CP_UTF8) failed");
+        host_log::error("host", "设置控制台输出编码为 UTF-8 失败");
         MessageBoxW(nullptr, L"设置控制台输出编码为UTF-8失败。",
                     L"A_or_B程序错误", MB_OK | MB_ICONERROR);
         host_log::shutdown();
         return 1;
     }
 
-    host_log::info("host", "A_or_B host starting");
+    host_log::info("host", "A_or_B 宿主程序启动");
 
     // DLL 内部的事件从这里汇入同一个日志文件
     aorb_log_set_sink(host_log::sink_for_dll, nullptr);
 
     // 先比对 API 版本：不匹配说明握手协议、结构体布局都可能对不上，
     // 这时候继续调用其余接口等于盲飞。
-    host_log::info("host", "core api version = %d (host expects %d)",
+    host_log::info("host", "核心 API 版本=%d（程序需要=%d）",
                    api, AORB_API_VERSION);
     if (api != AORB_API_VERSION) {
         std::cout << "核心库版本不匹配：DLL 为 " << api
                   << "，本程序需要 " << AORB_API_VERSION << "\n";
-        host_log::error("host", "core api version mismatch: dll=%d host=%d",
-                        api, AORB_API_VERSION);
+        host_log::error("host", "核心 API 版本不匹配：DLL=%d 程序=%d",
+                api, AORB_API_VERSION);
         host_log::shutdown();
         return 1;
     }
 
     if (aorb_init("data/save.sav") != AORB_OK) {
         std::cout << "核心库初始化失败：" << aorb_last_error() << "\n";
-        host_log::error("host", "core init failed: %s", aorb_last_error());
+        host_log::error("host", "核心库初始化失败：%s", aorb_last_error());
         host_log::shutdown();
         return 1;
     }
@@ -176,7 +196,7 @@ int main(int argc, char** argv) {
     const int intervalArg = backupIntervalFromArgs(argc, argv);
     if (intervalArg >= 0) {
         aorb_backup_set_interval(intervalArg);
-        host_log::info("host", "backup interval from cli = %ds", intervalArg);
+        host_log::info("host", "命令行设置自动备份间隔=%d秒", intervalArg);
     }
 
     // ---- 起始场景 ----
@@ -197,7 +217,7 @@ int main(int argc, char** argv) {
         int n = showChoices();
 
         if (n == 0) {                              // 结局
-            host_log::info("host", "reached ending at %s", aorb_current_scene());
+            host_log::info("host", "到达结局：场景=%s", aorb_current_scene());
             aorb_save_clear();
             std::cout << "\n（结束，按任意键退出）\n";
             _getch();
@@ -208,21 +228,25 @@ int main(int argc, char** argv) {
 
         int pick = waitChoice(n);
         if (pick < 0) {                            // ESC
+            host_log::info("host", "按下 ESC，打开退出确认；场景=%s",
+                           aorb_current_scene());
             if (askQuit()) {
-                host_log::info("host", "player quit at %s", aorb_current_scene());
+                host_log::info("host", "玩家确认退出：场景=%s", aorb_current_scene());
                 break;
             }
+            host_log::info("host", "取消退出，返回主循环：场景=%s",
+                           aorb_current_scene());
             continue;
         }
 
         if (aorb_choose(pick) == nullptr) {
-            host_log::error("host", "advance failed: %s", aorb_last_error());
+            host_log::error("host", "推进场景失败：%s", aorb_last_error());
             std::cout << "推进失败：" << aorb_last_error() << "\n";
             break;
         }
     }
 
-    host_log::info("host", "host exiting");
+    host_log::info("host", "宿主程序正在退出");
     aorb_shutdown();
     host_log::shutdown();
     return 0;

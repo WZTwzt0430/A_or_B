@@ -19,9 +19,6 @@
 /logs/
 
 # ---- 历史快照 ----
-# 版本历史由 git 提交记录承担；旧版本通过 PR 逐个补进仓库后，
-# versions/ 目录即可删除。过渡期先不入库。
-/archive/
 /versions/
 
 # ---- 编辑器 / IDE ----
@@ -39,3 +36,6 @@
 *.log
 Thumbs.db
 desktop.ini
+
+# 图标生成脚本的调试预览（make_icon.py 会重建，不入库）
+/assets/preview-*.png

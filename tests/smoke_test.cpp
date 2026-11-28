@@ -105,7 +105,7 @@ int main() {
 
     // 10. throttle: a second clean=0 within the interval must not rewrite .bak
     const auto t1 = std::filesystem::last_write_time(bak);
-    aorb_choose(0);                     // -> end_face
+    aorb_choose(0);                     // -> face_2
     aorb_save_write(0);
     const auto t2 = std::filesystem::last_write_time(bak);
     std::cout << "[10] throttled: " << (t1 == t2 ? "yes(OK)" : "no(WRONG)") << "\n";

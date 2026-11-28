@@ -15,6 +15,27 @@ if not exist "bin\" mkdir "bin"
 if errorlevel 1 goto directory_error
 if not exist "build\" mkdir "build"
 if errorlevel 1 goto directory_error
+if not exist "generated\" mkdir "generated"
+if errorlevel 1 goto directory_error
+
+call "%~dp0version.bat"
+if not defined AORB_VERSION goto version_error
+if not defined AORB_RELEASE_TIME goto version_error
+(
+   echo #pragma once
+   echo namespace aorb_version {
+   echo inline constexpr char kAppVersion[] = "v%AORB_VERSION%";
+   echo inline constexpr char kAppBuild[] = "%AORB_RELEASE_TIME%";
+   echo }
+) > "generated\version.generated.h"
+if errorlevel 1 goto version_error
+(
+   echo internal static class AorbBuildVersion {
+   echo     internal const string AppVersion = "%AORB_VERSION%";
+   echo     internal const string ReleaseTime = "%AORB_RELEASE_TIME%";
+   echo }
+) > "generated\version.generated.cs"
+if errorlevel 1 goto version_error
 
 call "%~dp0_toolchain.bat"
 if errorlevel 1 goto compiler_environment_error
@@ -27,12 +48,12 @@ rem    Output: bin\aorb_core.dll
 rem            build\aorb_core.lib  (import lib for the EXE)
 rem            build\aorb_core.exp  (auto-generated alongside the lib)
 rem ============================================================
-echo [1/2] building core DLL ...
+echo [1/3] building core DLL ...
 if exist "bin\aorb_core.dll"   del /q "bin\aorb_core.dll"
 if exist "build\aorb_core.lib" del /q "build\aorb_core.lib"
 if exist "build\aorb_core.exp" del /q "build\aorb_core.exp"
 
-cl /nologo /EHsc /std:c++23preview /utf-8 /LD ^
+cl /nologo /EHsc /std:c++20 /utf-8 /LD ^
    /I"include" /I"third_party" /I"src" ^
    /Fo"build/" /Fe"bin\aorb_core.dll" ^
    /Fd"build\aorb_core.pdb" ^
@@ -47,15 +68,22 @@ rem    log writer in this process, and it must survive even if
 rem    the core DLL fails to load.
 rem    Both entry points link the core import library.
 rem ============================================================
-echo [2/2] building EXE from %APP_SRC% ...
+rem  Resources: application icon (16/32/48/256) via .rc
+rem ============================================================
+echo [2/3] compiling resources ...
+if exist "build\app.res" del /q "build\app.res"
+rc /nologo /fo"build\app.res" "assets\app.rc"
+if errorlevel 1 goto build_error
+
+echo [3/3] building EXE from %APP_SRC% ...
 if exist "bin\A_or_B.exe" del /q "bin\A_or_B.exe"
 
-cl /nologo /EHsc /std:c++23preview /utf-8 ^
-   /I"include" /I"third_party" /I"src" ^
+cl /nologo /EHsc /std:c++20 /utf-8 ^
+   /I"include" /I"third_party" /I"src" /I"generated" ^
    /Fo"build/" /Fe"bin\A_or_B.exe" ^
    /Fd"build\A_or_B.pdb" ^
    "%APP_SRC%" "src\host_logger.cpp" ^
-   /link user32.lib "build\aorb_core.lib"
+   /link user32.lib "build\aorb_core.lib" "build\app.res"
 if errorlevel 1 goto build_error
 
 rem ============================================================
@@ -77,6 +105,11 @@ exit /b 0
 
 :directory_error
 echo Failed to create the bin or build directory.
+popd
+exit /b 1
+
+:version_error
+echo Failed to load version metadata or generate generated\version.generated.h.
 popd
 exit /b 1
 

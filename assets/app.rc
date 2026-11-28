@@ -1,0 +1,7 @@
+// A_or_B 程序图标资源
+// 由 build.bat 用 rc.exe 编译成 build\app.res，链接进 A_or_B.exe
+// 图标文件：assets/app.ico（16 / 32 / 48 / 256 多尺寸）
+
+#include <windows.h>
+
+IDI_ICON1 ICON "assets\\app.ico"

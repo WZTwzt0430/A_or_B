@@ -29,7 +29,8 @@ enum Level {
     LevelDebug = 0,
     LevelInfo  = 1,
     LevelWarn  = 2,
-    LevelError = 3
+    LevelError = 3,
+    LevelFatal = 4
 };
 
 /*
@@ -63,6 +64,7 @@ void debug(const char* tag, const char* fmt, ...);
 void info (const char* tag, const char* fmt, ...);
 void warn (const char* tag, const char* fmt, ...);
 void error(const char* tag, const char* fmt, ...);
+void fatal(const char* tag, const char* fmt, ...);
 
 /*
     注册给 DLL 的回调适配器。

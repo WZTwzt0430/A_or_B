@@ -22,7 +22,7 @@ if not exist "build\" mkdir "build"
 echo [test] building smoke test ...
 if exist "bin\smoke_test.exe" del /q "bin\smoke_test.exe"
 
-cl /nologo /EHsc /std:c++23preview /utf-8 ^
+cl /nologo /EHsc /std:c++20 /utf-8 ^
    /I"include" /I"third_party" /I"src" ^
    /Fo"build/" /Fe"bin\smoke_test.exe" ^
    "tests\smoke_test.cpp" "src\host_logger.cpp" ^
